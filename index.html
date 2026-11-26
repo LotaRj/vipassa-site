@@ -56,6 +56,11 @@ a{color:inherit;text-decoration:none}button,select{font:inherit}button{cursor:po
 .intro{position:fixed;inset:0;z-index:200;background:#080808;display:grid;place-items:center;transition:opacity .7s ease,visibility .7s}
 .intro.alpha{background:transparent}.intro.alpha:before{content:'';position:absolute;inset:0;background:#080808;transition:opacity .35s}.intro.alpha.diving:before{opacity:0}
 .intro video{position:relative;width:100%;height:100%;object-fit:cover}
+@media(min-aspect-ratio:1/1){.intro video{transform:scale(1.7)}}
+.intro-logo{position:absolute;width:min(46vw,260px);height:auto;opacity:0;pointer-events:none}
+.intro.css .intro-logo{animation:logoIn 3.4s cubic-bezier(.6,0,.2,1) forwards}
+.intro.css video{display:none}
+@keyframes logoIn{0%{opacity:0;transform:perspective(800px) translateZ(-900px) rotateY(160deg) rotateZ(-30deg)}35%{opacity:1;transform:perspective(800px) translateZ(0) rotateY(0) rotateZ(0)}65%{opacity:1;transform:scale(1)}100%{opacity:1;transform:scale(40)}}
 .intro.done{opacity:0;visibility:hidden;pointer-events:none}
 .intro-skip{position:absolute;z-index:2;right:18px;bottom:calc(22px + env(safe-area-inset-bottom));background:#0009;border:1px solid #fff4;color:#ddd;font-size:10px;font-weight:800;letter-spacing:.16em;text-transform:uppercase;padding:12px 16px;backdrop-filter:blur(6px)}
 .intro-skip:hover{border-color:var(--red);color:#fff}
@@ -130,7 +135,8 @@ body.intro-on{overflow:hidden}
 </head>
 <body class="intro-on">
 <div class="intro" id="intro" aria-hidden="true">
- <video id="introVideo" muted playsinline preload="auto"></video>
+ <video id="introVideo" muted playsinline autoplay preload="auto"></video>
+ <img class="intro-logo" id="introLogo" src="media/logo.webp" alt="">
  <button class="intro-skip" id="introSkip" type="button">Pular intro ›</button>
 </div>
 <header class="header">
@@ -208,15 +214,18 @@ const modal=$('videoModal'),player=$('videoPlayer'),archivePage=$('archivePage')
  const box=$('intro'),v=$('introVideo');let ended=false;
  const finish=()=>{if(ended)return;ended=true;box.classList.add('done');document.body.classList.remove('intro-on');try{sessionStorage.setItem('vpsIntro','1')}catch(e){}setTimeout(()=>{v.removeAttribute('src');v.load()},900)};
  let seen=false;try{seen=sessionStorage.getItem('vpsIntro')==='1'}catch(e){}
- if(seen||reduced||location.hash.startsWith('#/')){finish();return}
+ if(/[?&]intro/.test(location.search))seen=false;if(seen||reduced||location.hash.startsWith('#/')){finish();return}
  const portrait=window.innerHeight>window.innerWidth;
  const canAlpha=v.canPlayType('video/webm; codecs="vp9"')!==''&&!/^((?!chrome|android).)*safari/i.test(navigator.userAgent);
  const base='media/intro-'+(portrait?'port':'land');
  if(canAlpha){box.classList.add('alpha');v.src=base+'.webm'}else{v.src=base+'.mp4'}
  v.addEventListener('timeupdate',()=>{if(v.duration&&v.currentTime>v.duration-0.9)box.classList.add('diving');if(v.duration&&v.currentTime>v.duration-0.35)finish()});
- v.addEventListener('ended',finish);v.addEventListener('error',finish);
+ v.addEventListener('ended',finish);
  $('introSkip').addEventListener('click',finish);
- const p=v.play();if(p&&p.catch)p.catch(finish);
+ const fallback=()=>{if(ended||box.classList.contains('css'))return;box.classList.add('css');v.pause();setTimeout(()=>box.classList.add('diving'),2600);setTimeout(finish,3300)};
+ v.addEventListener('error',fallback);
+ const p=v.play();if(p&&p.catch)p.catch(fallback);
+ setTimeout(()=>{if(!ended&&v.currentTime===0)fallback()},2500);// vídeo travado (ex.: economia de bateria)
  setTimeout(finish,9000);// segurança
 })();
 
